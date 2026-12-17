@@ -1,0 +1,18 @@
+name: MobSpawnFilter
+version: ${project.version}
+main: dev.lakuna.mobspawnfilter.MobSpawnFilterPlugin
+api-version: '1.21'
+description: Block natural spawns of chosen mobs inside selected areas, with slime-chunk overrides. Lightweight, no block protection.
+author: Lakuna
+website: https://github.com/Lakuna-2901
+softdepend: [WorldEdit]
+commands:
+  mobspawnfilter:
+    description: Manage mob spawn filter zones and slime-chunk overrides
+    aliases: [msf]
+    usage: /msf <help|create|list|info|remove|redefine|show|pos1|pos2|check|reload|mob|chunk>
+    permission: mobspawnfilter.admin
+permissions:
+  mobspawnfilter.admin:
+    description: Full access to MobSpawnFilter commands, including slime-chunk check
+    default: op
