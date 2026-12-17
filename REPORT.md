@@ -194,3 +194,78 @@ All other T-items keep their rc.2 status.
 - Name availability at publish time (checked 2026-12-16).
 - ChatGPT re-review of rc.3 and publish decision; icon. See
   PUBLISH-CHECKLIST.md.
+
+## Final release verification F01–F10 (2026-12-17)
+
+ChatGPT re-reviewed rc.3 as implementation PASS / overall PARTIAL and
+approved moving to final release verification: R01–R10 CLOSED, feature
+freeze, no rc.4 requested. The checks below ran on the isolated Paper
+1.21.1 / Java 21 workshop servers with Mineflayer bots (op `MsfBot`,
+non-op `MsfGuest`, extra bots where noted), flat world seed 12345,
+WorldEdit 7.3.9 unless stated. The jar under test was the rc.3 jar
+(SHA256 `b79a15cea90eeed02a29cc8a97b351baca8bd0aa956f515964b6199bacb35c4d`);
+the only later change is documentation (README/config.yml cap
+wording, F10 — config.yml comments only, no code or config-value
+change), after which the jar was rebuilt (79,040 bytes, SHA256
+`685a916f2bf802ae0b83293e3a829b603db7cfb8a73c2cff2c5814659ae8537a`,
+still version 0.1.0-rc.3) and regression re-run on the rebuilt jar
+(see F10). Counts are distinct entity IDs
+observed by a bot in the stated window unless simultaneous counts are
+given; cumulative IDs and simultaneous population are reported
+separately where the distinction matters (F01). General publication,
+distribution-site listing and production contact remain out of scope.
+
+| ID | Result | Method / observation |
+|---|---|---|
+| F01 T41 cap gate log | PASS | Enclosed non-slime chunk (4,0) set ON, engine interval 20t, probability 1.0, sampled every 0.5 s. Slime cap 2: pre-spawn count 0, first batch 1–2 (allowance 2), reached simultaneous 2; 30 s at cap: simultaneous max 2, **no new ID while previous sample was at cap** (cumulative window 2–3, the extra ID followed a despawn below cap). After teleporting the standing slimes away the gate reopened and refilled to 2. Hostile cap 3 (slime cap 8, restart): pre 0, first batch 3 (allowance 3), simultaneous max 3 over 30 s at cap, no new ID while at cap (cumulative 6 across despawn/refill cycles). The cap is therefore verified as a spawn gate on additional engine spawns, not a standing-population limit. |
+| F02 zones inside/outside/overlap/mob-specific | PASS | Night, hard. Zone A x[-64,-1] blocks ZOMBIE, zone B x[-32,31] blocks SKELETON (overlap x[-32,-1]). First-seen positions (250 ms sampling, 3-block boundary margin): 0 zombies first seen inside A, 0 skeletons inside B; zombies first seen outside A (4–19), skeletons outside B (7–16), and unblocked creepers first seen inside the overlap (1–2). Two runs (58 and 26 first-seen hostiles). |
+| F03 real slime chunk OFF/AUTO | PASS | Vanilla slime chunk (-5,2) verified by `/msf check`, enclosed with glass walls/roof so hop-ins cannot contaminate. AUTO: natural slimes appeared inside (first at ~62 s, cumulative 2 in 150 s). Chunk OFF: box verified empty, then 0 slimes in 60 s. Back to AUTO: slimes resumed (cumulative 1 in 150 s). This is a direct suppression proof for vanilla slime-chunk spawns, with the caveat that the vanilla rate here was slow (~1 per minute), so the 60 s OFF window alone would be weak; the before/after contrast carries it. |
+| F03 swamp surface OFF/AUTO | NOT VERIFIED | No swamp-surface slime spawn was observed despite repeated attempts (below), so OFF suppression in a swamp has no baseline and is not claimed. The OFF code path itself is the same NATURAL-spawn cancellation verified directly on the vanilla slime chunk above. |
+| F04 pos1/pos2 without WorldEdit | PASS | Separate server with no WorldEdit jar: `/msf pos1`/`pos2` set corners, `/msf create fallbackzone SLIME CREEPER` created from pos1/pos2 corners, info/mob add/remove and current-chunk `/msf chunk on` all worked. |
+| F05 WE bulk chunk ops + 256 limit | PASS | WE selection covering 257 chunks: refused with "Selection covers more than 256 chunks; refusing… No change was made" and override count unchanged. Exactly 256 chunks (16x16): applied ("256 chunk(s)"), override count baseline+256; bulk `auto` on the same selection cleared back to baseline. |
+| F06 spectator-only | PASS | ON chunk enclosed, cap 2. Bot switched to spectator (only player), box cleared and verified empty: 0 slimes in 25 s of engine passes. Back to creative: spawning resumed (cumulative 3). An earlier attempt sampled pre-existing slimes that had refilled between clearing and switching; the re-run switches first, then clears. |
+| F07 show outline | PASS (indirect) | `/msf show showzone` accepted ("Showing zone 'showzone' for 5s"); immediate re-show accepted (code cancels the previous per-player task before starting a new one, so at most one show task per player); unknown zone and removed zone both error with "No zone named …"; show works again after the 5 s duration expires. Particles themselves are not observable by a bot, so boundary drawing quality and exact end-of-draw remain **not visually verified**; evidence is command acceptance, error paths, expiry/re-show behaviour and no server errors. |
+| F08 many ON chunks load | PASS | 441 ON chunks registered around origin (two WE bulk ops, 252+189), view/simulation distance 10, engine interval 20t, probability 1.0, Paper `mspt` sampled 6x per configuration with a bot present. Average 5 s MSPT: engine disabled ~3.7 ms, `max-chunks-per-pass: 16` ~6.1 ms, `max-chunks-per-pass: 256` ~12.2 ms; TPS 20.0 in all three. Visible slimes at sample end were 76 / 446 / 885 respectively, so the figures include entity ticking of the accumulated slimes, not engine pass cost alone; they do show the per-pass bound roughly halving tick time versus examining 256 chunks per pass under identical registration. |
+| F09 non-NATURAL paths | PASS | Inside a zone blocking SLIME/COW/ZOMBIE: `/summon` slime existed; size-4 slime killed in-zone split into 3 children; slime spawn egg dispensed in-zone produced a slime; two cows fed wheat in-zone produced a calf (2 -> 3 cows). Zombie spawner in-zone produced no zombie in 30 s in daylight (spawner light rules), and produced a zombie at night on re-test. |
+| F10 docs + harness expectation + regression | PASS | README (EN+JA) and config.yml now state the caps limit the engine's additional spawns and that movement/splitting/other routes can exceed the configured value. Bot harness guest expectation corrected: non-admin `/msf list` must yield "Unknown or incomplete command" with zone state unchanged, and the same command from an admin must succeed — verified live (guest unknown-command, no tab subcommands, admin list OK, zone count unchanged). The original rc.3 harness record (53/56, expectation mismatch) is kept above; this is the re-test. Final regression after the documentation-only change and jar rebuild: JUnit **61 run, 0 failures, 0 errors, 0 skipped** (SpawnRulesTest 17, ZoneStoreTest 28, ZoneManagerTest 6, ZoneTest 10) and isolated Paper 1.21.1 / Java 21 smoke **47/47 PASS** on the rebuilt jar. |
+
+Swamp attempts (all full-moon midnight, hard, swamp biome confirmed
+server-side with `execute if biome` and client biome id 53, platform
+at Y=60, guard zones cancelling other hostiles and underground
+slimes): 240 s with 1 bot observing an enclosed chunk; 300 s with
+4 bots observing two enclosed chunks; 360 s with 9 bots observing a
+128x112 swamp platform-wide first-seen positions with chunk (10,0)
+OFF as the comparative arm and the monster spawn limit raised to
+1000 on the test server; and a repeat of the comparative run after
+fixing guard-zone Y bounds (coordinate-specified WE positions). Every
+run observed **zero** swamp-surface slimes in both OFF and AUTO areas.
+A debug run with guards removed showed natural spawns working around
+the platform (600+ hostiles accumulated underground, saturating the
+cap), so the setup was not spawn-dead in general; the swamp slime
+rate under these conditions was simply too low to obtain a baseline
+in the time spent. Earlier attempts that never set the biome
+(unloaded chunks / fillbiome volume limit) are excluded from this
+account. Swamp OFF therefore remains unverified by direct observation.
+
+### Harness failures during F-verification (kept for the record)
+
+First full run scored 85/100 harness checks; every failure was
+analysed and re-run rather than waived: F01 hostile-cap and F06
+samples were contaminated by split children / engine refill between
+clearing and sampling (fixed by gating spawns off while clearing);
+the F02 zombie assertion initially lacked the zone's west bound (raw
+first-seen data re-evaluated clean, then re-run PASS); the first swamp
+attempts never set the biome (`fillbiome` on unloaded chunks, then
+over the 32768-block volume limit) and are not counted as evidence;
+the spawner check needed night (above); the `mspt` parser did not
+match Paper's output format, so F08 figures were read from the raw
+console lines. Re-runs: F01/F02/F06 suite 35/35 PASS.
+
+### Still unverified after F01–F10
+
+- Swamp-surface OFF suppression by direct observation (above).
+- Real-client visual confirmation: show particles/boundary drawing,
+  wand interaction, admin tab-completion rendering.
+- FAWE, Paper 26.3, Folia, Spigot/Purpur — not claimed, not supported.
+- Name availability at publish time (last checked 2026-12-16); icon.
+- ChatGPT review of this F01–F10 verification and the publish decision.

@@ -22,6 +22,12 @@ slime-chunk-engine:
   attempt-probability: 0.35
   # Caps counted within the chunk (1-128 / 1-512). Hostiles include
   # slimes themselves; a group spawn never exceeds either cap.
+  # These caps limit the engine's additional spawns only: the engine
+  # counts the chunk right before spawning and adds nothing while the
+  # count is at or above the cap. They are not a hard limit on the
+  # standing population -- slimes hopping in from neighbouring chunks,
+  # splitting, or arriving by other means can push the in-chunk count
+  # above the configured value.
   max-slimes-per-chunk: 8
   max-hostiles-per-chunk: 32
   # Max ON chunks examined per engine pass (1-256). Passes rotate through

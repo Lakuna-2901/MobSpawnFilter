@@ -59,8 +59,15 @@ own spawn attempts mimicking vanilla slime-chunk rules:
   candidate spot, checked with size-aware clearance (a size-4 slime
   needs a clear 3x3 footprint) and its own zone check.
 - Per-chunk caps on slimes and hostile mobs (configurable; slimes count
-  toward both, and a group never exceeds either cap). This is an
-  approximation of vanilla's mob cap, **not** exact parity.
+  toward both, and a group never exceeds either cap). These caps limit
+  the engine's *additional* spawns: before spawning, the engine counts
+  the slimes/hostiles currently in the chunk and spawns only up to the
+  cap, and it adds nothing while the count is at or above the cap. They
+  are **not** a hard limit on the standing population — slimes that hop
+  in from neighbouring chunks, split into smaller slimes, or are brought
+  in by other means can push the in-chunk count above the configured
+  value. This is an approximation of vanilla's mob cap, **not** exact
+  parity.
 - Mushroom fields and deep dark are excluded; a zone blocking `SLIME`
   wins over chunk ON. If the chunk already is a vanilla slime chunk,
   the engine skips it so spawns don't double up.
@@ -70,6 +77,11 @@ own spawn attempts mimicking vanilla slime-chunk rules:
 プラグインではバニラのシード由来スライムチャンク判定自体は書き換え
 られません。ONチャンクでは上記ルールでプラグインが湧きを再現します。
 モブキャップ等は近似で、バニラ完全一致ではありません。
+`max-slimes-per-chunk` / `max-hostiles-per-chunk` の上限は、エンジンの
+追加生成を制限する値です。生成直前にチャンク内の個体数を数え、上限に
+達している間は追加生成しません。ただし常駐個体数の上限ではないため、
+隣のチャンクから跳んできたスライムや分裂で増えた個体などにより、
+チャンク内の個体数が設定値を超過する場合があります。
 
 ## Requirements / 動作環境
 
@@ -173,13 +185,15 @@ slime-chunk-engine:
   enabled: true
   interval-ticks: 100          # 20-12000
   attempt-probability: 0.35    # 0-1, per ON chunk per interval
-  max-slimes-per-chunk: 8      # 1-128
+  max-slimes-per-chunk: 8      # 1-128, engine spawn gate (see below)
   max-hostiles-per-chunk: 32   # 1-512 (slimes count as hostiles)
   max-chunks-per-pass: 16      # 1-256, rotating window over ON chunks
 ```
 
 Invalid engine values warn and fall back to defaults; they never crash
-the spawn loop.
+the spawn loop. The two caps gate the engine's additional spawns only;
+movement, splitting and other spawn routes can take the in-chunk count
+above the configured value (see the ON-engine notes above).
 
 ## Zone storage / ゾーン保存
 
