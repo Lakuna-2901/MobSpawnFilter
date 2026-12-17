@@ -1,6 +1,8 @@
 package dev.lakuna.mobspawnfilter;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
 
@@ -52,15 +54,42 @@ final class SpawnRules {
     }
 
     /**
-     * R04: server/world-wide spawn restrictions outrank chunk ON. The
+     * R09: effective per-world monster spawn limit. Paper reports a
+     * negative world limit when the world has no override of its own, in
+     * which case the server-wide limit applies. A world override of zero
+     * is a real restriction and must not fall back.
+     */
+    static int effectiveSpawnLimit(int worldLimit, int serverLimit) {
+        return worldLimit >= 0 ? worldLimit : serverLimit;
+    }
+
+    /**
+     * R09: effective monster spawn interval (ticks-per monster-spawns).
+     * Same fallback rule as {@link #effectiveSpawnLimit}: a negative
+     * world value means "use the server setting", zero is an explicit
+     * world/server choice that stops monster spawning.
+     */
+    static long effectiveTicksPerSpawns(long worldTicks, long serverTicks) {
+        return worldTicks >= 0 ? worldTicks : serverTicks;
+    }
+
+    /**
+     * R04/R09: server/world-wide spawn restrictions outrank chunk ON. The
      * engine must not spawn when mob spawning is switched off for the
      * world (doMobSpawning gamerule or monsters disallowed), when the
-     * server monster spawn limit is zero, or when no eligible player is
-     * present in the world at all.
+     * effective (world-first, server-fallback) monster spawn limit is
+     * zero, when the effective monster spawn interval is zero, or when
+     * no eligible player is present in the world at all. This is a gate,
+     * not a vanilla mob-cap reproduction.
      */
     static boolean engineWorldGateOk(boolean doMobSpawning, boolean allowMonsters,
-                                     int serverMonsterSpawnLimit, boolean hasEligiblePlayer) {
-        return doMobSpawning && allowMonsters && serverMonsterSpawnLimit != 0 && hasEligiblePlayer;
+                                     int effectiveMonsterSpawnLimit,
+                                     long effectiveTicksPerMonsterSpawns,
+                                     boolean hasEligiblePlayer) {
+        return doMobSpawning && allowMonsters
+                && effectiveMonsterSpawnLimit != 0
+                && effectiveTicksPerMonsterSpawns != 0
+                && hasEligiblePlayer;
     }
 
     /**
@@ -159,6 +188,25 @@ final class SpawnRules {
         int bySlimes = maxSlimesPerChunk - slimesInChunk;
         int byHostiles = maxHostilesPerChunk - hostilesInChunk;
         return Math.max(0, Math.min(groupSize, Math.min(bySlimes, byHostiles)));
+    }
+
+    /**
+     * R10: the ON-chunk list the engine rotates through, in a stable
+     * order. Built once per state change (commit / successful reload /
+     * engine start) and cached by the engine, so a pass never rescans or
+     * re-sorts every override. The returned list is immutable.
+     */
+    static List<SlimeChunkOverride> onChunksSorted(Collection<SlimeChunkOverride> overrides) {
+        List<SlimeChunkOverride> on = new ArrayList<>();
+        for (SlimeChunkOverride override : overrides) {
+            if (override.mode() == SlimeChunkOverride.Mode.ON) {
+                on.add(override);
+            }
+        }
+        on.sort(Comparator.comparing((SlimeChunkOverride o) -> o.worldUuid().toString())
+                .thenComparingInt(SlimeChunkOverride::chunkX)
+                .thenComparingInt(SlimeChunkOverride::chunkZ));
+        return List.copyOf(on);
     }
 
     /** One rotating slice of ON chunks for a single engine pass (R07). */

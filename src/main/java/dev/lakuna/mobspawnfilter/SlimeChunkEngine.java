@@ -1,10 +1,10 @@
 package dev.lakuna.mobspawnfilter;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
 
@@ -18,6 +18,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Slime;
+import org.bukkit.entity.SpawnCategory;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
@@ -36,7 +37,9 @@ import org.bukkit.scheduler.BukkitTask;
  * Work per pass is bounded (R07): at most
  * {@code max-chunks-per-pass} ON chunks are examined, rotating through
  * the full list across passes. Unloaded chunks and chunks whose entities
- * are not loaded are skipped without loading anything.
+ * are not loaded are skipped without loading anything. The ON list is
+ * cached (R10) and rebuilt only when the override state changes
+ * (commit, successful reload, engine start), never per pass.
  */
 final class SlimeChunkEngine {
 
@@ -46,9 +49,24 @@ final class SlimeChunkEngine {
     private BukkitTask task;
     /** Rotating start index into the sorted ON-chunk list (R07). */
     private int cursor;
+    /** Cached sorted ON chunks (R10); see {@link #refreshOnChunks()}. */
+    private List<SlimeChunkOverride> onChunks = List.of();
 
     SlimeChunkEngine(MobSpawnFilterPlugin plugin) {
         this.plugin = plugin;
+    }
+
+    /**
+     * R10: rebuilds the cached ON list from live state. Called by the
+     * plugin after every successful commit, on successful reload (via
+     * {@link #start}), and at engine start. A failed reload keeps the
+     * previous live state, so the cache stays correct without a rebuild.
+     */
+    void refreshOnChunks() {
+        onChunks = SpawnRules.onChunksSorted(plugin.manager().overrides().values());
+        if (cursor >= onChunks.size()) {
+            cursor = 0;
+        }
     }
 
     /** (Re)starts the repeating task, or stops it when disabled. */
@@ -56,6 +74,7 @@ final class SlimeChunkEngine {
         stop();
         config = newConfig;
         cursor = 0;
+        refreshOnChunks();
         if (!config.enabled()) {
             return;
         }
@@ -87,44 +106,44 @@ final class SlimeChunkEngine {
      * Loaded chunks only, never force-loads chunks or entities.
      */
     void tick() {
-        List<SlimeChunkOverride> onChunks = new ArrayList<>();
-        for (SlimeChunkOverride override : plugin.manager().overrides().values()) {
-            if (override.mode() == SlimeChunkOverride.Mode.ON) {
-                onChunks.add(override);
-            }
-        }
+        // R10: use the cached ON list; no per-pass scan or sort.
         if (onChunks.isEmpty()) {
             cursor = 0;
             return;
         }
-        onChunks.sort(Comparator.comparing((SlimeChunkOverride o) -> o.worldUuid().toString())
-                .thenComparingInt(SlimeChunkOverride::chunkX)
-                .thenComparingInt(SlimeChunkOverride::chunkZ));
         SpawnRules.ChunkWindow window =
                 SpawnRules.chunkWindow(onChunks.size(), cursor, config.maxChunksPerPass());
         cursor = window.nextCursor();
 
-        Map<UUID, WorldGate> gates = new HashMap<>();
+        // R10: cache both verdicts per world for this pass. Optional
+        // empty = world excluded; a plain null value would not be stored
+        // by computeIfAbsent and the gate would be recomputed per chunk.
+        Map<UUID, Optional<WorldGate>> gates = new HashMap<>();
         for (int index : window.indices()) {
             SlimeChunkOverride override = onChunks.get(index);
             World world = plugin.getServer().getWorld(override.worldUuid());
             if (world == null) {
                 continue;
             }
-            WorldGate gate = gates.computeIfAbsent(override.worldUuid(),
-                    id -> worldGate(world));
-            if (gate == null) {
+            Optional<WorldGate> gate = gates.computeIfAbsent(override.worldUuid(),
+                    id -> Optional.ofNullable(worldGate(world)));
+            if (gate.isEmpty()) {
                 continue; // R04/R07: world excluded for this whole pass
             }
-            processChunk(world, override, gate);
+            processChunk(world, override, gate.get());
         }
     }
 
     /**
-     * R04 world gate, computed once per world per pass. Returns null when
-     * the world must not receive engine spawns at all: wrong environment,
-     * Peaceful, doMobSpawning off, monsters disallowed, server monster
-     * limit zero, or no eligible (alive, non-spectator) player present.
+     * R04/R09 world gate, computed once per world per pass. Returns null
+     * when the world must not receive engine spawns at all: wrong
+     * environment, Peaceful, doMobSpawning off, monsters disallowed,
+     * effective monster spawn limit zero, effective monster spawn
+     * interval zero, or no eligible (alive, non-spectator) player
+     * present. Limit and interval are world-first
+     * ({@code world.getSpawnLimit(SpawnCategory.MONSTER)} /
+     * {@code world.getTicksPerSpawns(SpawnCategory.MONSTER)}) with the
+     * server-wide setting as fallback when the world has no override.
      */
     private WorldGate worldGate(World world) {
         if (world.getEnvironment() != World.Environment.NORMAL
@@ -139,8 +158,14 @@ final class SlimeChunkEngine {
         }
         boolean doMobSpawning = Boolean.TRUE.equals(
                 world.getGameRuleValue(GameRule.DO_MOB_SPAWNING));
+        int monsterLimit = SpawnRules.effectiveSpawnLimit(
+                world.getSpawnLimit(SpawnCategory.MONSTER),
+                plugin.getServer().getSpawnLimit(SpawnCategory.MONSTER));
+        long ticksPerMonsterSpawns = SpawnRules.effectiveTicksPerSpawns(
+                world.getTicksPerSpawns(SpawnCategory.MONSTER),
+                plugin.getServer().getTicksPerSpawns(SpawnCategory.MONSTER));
         if (!SpawnRules.engineWorldGateOk(doMobSpawning, world.getAllowMonsters(),
-                plugin.getServer().getMonsterSpawnLimit(), !eligible.isEmpty())) {
+                monsterLimit, ticksPerMonsterSpawns, !eligible.isEmpty())) {
             return null;
         }
         return new WorldGate(eligible);
@@ -193,7 +218,9 @@ final class SlimeChunkEngine {
             Slime spawned = world.spawn(spawn, Slime.class,
                     CreatureSpawnEvent.SpawnReason.CUSTOM,
                     slime -> slime.setSize(size));
-            if (spawned != null) {
+            // Only a spawn that actually entered the world consumes cap
+            // slots; a cancelled/invalid entity must not count.
+            if (spawned != null && spawned.isValid()) {
                 slimes++;
                 hostiles++;
             }

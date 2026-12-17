@@ -43,7 +43,9 @@ own spawn attempts mimicking vanilla slime-chunk rules:
 
 - Overworld only, below Y=40, any light level, not on Peaceful.
 - World spawn restrictions win over chunk ON: `doMobSpawning` off,
-  monsters disallowed for the world, a zero server monster limit, or
+  monsters disallowed for the world, a zero effective monster spawn
+  limit or monster spawn interval (`ticks-per monster-spawns`; the
+  per-world setting wins, the server-wide setting is the fallback), or
   only spectator/dead players present all mean no engine spawns.
   Spawns never land outside the world border.
 - Loaded chunks only; chunks and their entities are never force-loaded.
@@ -80,7 +82,7 @@ own spawn attempts mimicking vanilla slime-chunk rules:
 
 ## Install / 導入
 
-1. Drop `MobSpawnFilter-0.1.0-rc.2.jar` into `plugins/` and restart.
+1. Drop `MobSpawnFilter-0.1.0-rc.3.jar` into `plugins/` and restart.
 2. (Optional) Install WorldEdit for wand selection.
 
 Upgrading from SlimeFreeZone: copy its `zones.yml` into

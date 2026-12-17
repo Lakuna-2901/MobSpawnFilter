@@ -3,6 +3,7 @@ package dev.lakuna.mobspawnfilter;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -147,14 +148,73 @@ class SpawnRulesTest {
 
     @Test
     void worldSpawnRestrictionsOutrankChunkOn() {
-        assertTrue(SpawnRules.engineWorldGateOk(true, true, -1, true));
-        assertTrue(SpawnRules.engineWorldGateOk(true, true, 70, true));
-        // doMobSpawning off / monsters disallowed / zero server limit /
-        // no eligible player: engine must not spawn.
-        assertFalse(SpawnRules.engineWorldGateOk(false, true, -1, true));
-        assertFalse(SpawnRules.engineWorldGateOk(true, false, -1, true));
-        assertFalse(SpawnRules.engineWorldGateOk(true, true, 0, true));
-        assertFalse(SpawnRules.engineWorldGateOk(true, true, -1, false));
+        assertTrue(SpawnRules.engineWorldGateOk(true, true, -1, 1, true));
+        assertTrue(SpawnRules.engineWorldGateOk(true, true, 70, 1, true));
+        // doMobSpawning off / monsters disallowed / zero effective limit /
+        // zero spawn interval / no eligible player: engine must not spawn.
+        assertFalse(SpawnRules.engineWorldGateOk(false, true, -1, 1, true));
+        assertFalse(SpawnRules.engineWorldGateOk(true, false, -1, 1, true));
+        assertFalse(SpawnRules.engineWorldGateOk(true, true, 0, 1, true));
+        assertFalse(SpawnRules.engineWorldGateOk(true, true, 70, 0, true));
+        assertFalse(SpawnRules.engineWorldGateOk(true, true, -1, 1, false));
+    }
+
+    // ------------------------------------------------------------ R09
+
+    @Test
+    void worldSpawnLimitOverridesServerLimit() {
+        // World override wins, including an explicit zero (the rc.2 bug:
+        // only the server-wide limit was consulted).
+        assertEquals(0, SpawnRules.effectiveSpawnLimit(0, 70));
+        assertEquals(5, SpawnRules.effectiveSpawnLimit(5, 70));
+        // Negative world value = no override, fall back to the server.
+        assertEquals(70, SpawnRules.effectiveSpawnLimit(-1, 70));
+        assertEquals(0, SpawnRules.effectiveSpawnLimit(-1, 0));
+        assertEquals(-1, SpawnRules.effectiveSpawnLimit(-1, -1));
+        // Same rule for the monster spawn interval.
+        assertEquals(0L, SpawnRules.effectiveTicksPerSpawns(0, 1));
+        assertEquals(20L, SpawnRules.effectiveTicksPerSpawns(20, 1));
+        assertEquals(1L, SpawnRules.effectiveTicksPerSpawns(-1, 1));
+        assertEquals(0L, SpawnRules.effectiveTicksPerSpawns(-1, 0));
+        // End to end: world limit 0 blocks even with a permissive server,
+        // and a world interval of 0 blocks even with a positive limit.
+        assertFalse(SpawnRules.engineWorldGateOk(true, true,
+                SpawnRules.effectiveSpawnLimit(0, 70),
+                SpawnRules.effectiveTicksPerSpawns(-1, 1), true));
+        assertFalse(SpawnRules.engineWorldGateOk(true, true,
+                SpawnRules.effectiveSpawnLimit(-1, 70),
+                SpawnRules.effectiveTicksPerSpawns(0, 1), true));
+        assertTrue(SpawnRules.engineWorldGateOk(true, true,
+                SpawnRules.effectiveSpawnLimit(-1, 70),
+                SpawnRules.effectiveTicksPerSpawns(-1, 1), true));
+    }
+
+    // ------------------------------------------------------------ R10
+
+    @Test
+    void onChunksSortedFiltersAndOrdersForCache() {
+        java.util.UUID worldA = java.util.UUID.fromString(
+                "00000000-0000-0000-0000-000000000001");
+        java.util.UUID worldB = java.util.UUID.fromString(
+                "00000000-0000-0000-0000-000000000002");
+        var off = new SlimeChunkOverride(worldA, "world", 0, 0,
+                SlimeChunkOverride.Mode.OFF);
+        var onB = new SlimeChunkOverride(worldB, "world2", -3, 5,
+                SlimeChunkOverride.Mode.ON);
+        var onA2 = new SlimeChunkOverride(worldA, "world", 2, -1,
+                SlimeChunkOverride.Mode.ON);
+        var onA1 = new SlimeChunkOverride(worldA, "world", 2, -4,
+                SlimeChunkOverride.Mode.ON);
+        var onA0 = new SlimeChunkOverride(worldA, "world", -1, 9,
+                SlimeChunkOverride.Mode.ON);
+        // OFF excluded; stable world/X/Z order regardless of input order.
+        assertEquals(List.of(onA0, onA1, onA2, onB),
+                SpawnRules.onChunksSorted(List.of(onB, off, onA2, onA0, onA1)));
+        assertTrue(SpawnRules.onChunksSorted(List.of()).isEmpty());
+        assertTrue(SpawnRules.onChunksSorted(List.of(off)).isEmpty());
+        // Cached list is immutable so a pass can never mutate it.
+        assertThrows(UnsupportedOperationException.class,
+                () -> SpawnRules.onChunksSorted(List.of(onA0)).add(onB));
     }
 
     @Test

@@ -288,6 +288,7 @@ public final class MobSpawnFilterPlugin extends JavaPlugin implements Listener, 
             return false;
         }
         rebuildIndex();
+        engine.refreshOnChunks(); // R10: ON list follows committed state
         return true;
     }
 

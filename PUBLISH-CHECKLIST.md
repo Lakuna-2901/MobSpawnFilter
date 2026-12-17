@@ -1,12 +1,13 @@
 # Publish checklist (draft — no external actions taken)
 
-Status: MobSpawnFilter v0.1.0-rc.2. Generalization + rename from
+Status: MobSpawnFilter v0.1.0-rc.3. Generalization + rename from
 SlimeFreeZone (user-confirmed: "MobSpawnFilterで一般化して"), ChatGPT
-review fixes R01–R03 (rc.1) and R04–R08 (rc.2), plus user-added
-slime-chunk ON/OFF override spec (confirmed directly by RappiDappi,
-beyond the review's feature freeze). Source is pushed to the private
-repository Lakuna-2901/MobSpawnFilter (not public). Publish still held
-pending rc.2 re-review and player-path tests.
+review fixes R01–R03 (rc.1), R04–R08 (rc.2) and R09–R10 (rc.3), plus
+user-added slime-chunk ON/OFF override spec (confirmed directly by
+RappiDappi, beyond the review's feature freeze). Source is pushed to
+the private repository Lakuna-2901/MobSpawnFilter (not public).
+Publish still held pending rc.3 re-review. Bot player-path tests ran
+for rc.3 (see REPORT.md); real-client confirmation is still open.
 SlimeFreeZone rc.1 artifacts are preserved untouched as the slime-only
 prototype.
 
@@ -14,7 +15,10 @@ prototype.
 
 - [x] ChatGPT re-review of MobSpawnFilter rc.1 (2026-12-17): PARTIAL,
       publish held, R04–R08 must-fix, rc.2 transition approved.
-- [ ] ChatGPT re-review of MobSpawnFilter rc.2 and publish decision
+- [x] ChatGPT re-review of MobSpawnFilter rc.2 (2026-12-17): PARTIAL,
+      publish held, R05/R06/R08 PASS, R09/R10 must-fix, rc.3 transition
+      and isolated bot testing approved.
+- [ ] ChatGPT re-review of MobSpawnFilter rc.3 and publish decision
 - [x] Final name: `MobSpawnFilter` (confirmed by RappiDappi).
       Registry check 2026-12-16 by Lakuna: Modrinth search 0 hits and
       slug `mob-spawn-filter` 404, Hangar slug 404, GitHub repository
@@ -29,9 +33,9 @@ prototype.
       Purpur / Folia / latest-version (26.3) are unverified and must be
       listed as not supported unless separately tested
 - [ ] Icon / banner image
-- [ ] Player-path test on a real client (T01–T48 in REPORT.md; natural
-      spawn suppression, WE selection create, chunk ON spawning/OFF,
-      bulk selection, pos1/pos2, check, show)
+- [ ] Player-path test on a real client (bot test done for rc.3, see
+      REPORT.md; still open: particles/show visual, wand, swamp OFF,
+      bulk selection, pos1/pos2 create, spectator-only)
 - [x] License: **GPL-3.0-or-later**, copyright Lakuna (2026), full
       GPL-3.0 text in LICENSE. Decided by Lakuna under RappiDappi's
       delegation; reviewer closed the license question. WorldEdit
