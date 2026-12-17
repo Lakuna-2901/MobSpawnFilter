@@ -22,9 +22,11 @@ plugin needed.
 
 ## Supported versions
 
-- Paper **1.21.1**, Java **21** (verified)
+- Paper **1.21.1 / 1.21.4 / 1.21.11**, Java **21** (verified)
+- Paper **26.3**, Java **25** (verified, console smoke)
+- Spigot **1.21.1**, Java **21** (verified)
 - WorldEdit 7.3.9 optional (works without it via `/msf pos1` / `pos2`)
-- Paper 26.3 / FAWE / Spigot / Purpur: untested. Folia: not supported.
+- Other versions / FAWE / Purpur: untested. Folia: not supported.
 
 ## Install
 
@@ -97,9 +99,11 @@ Paperサーバーで、選択した範囲内の自然湧きを指定Mobだけ止
 
 ## 対応バージョン
 
-- Paper **1.21.1** / Java **21**（検証済み）
+- Paper **1.21.1 / 1.21.4 / 1.21.11** / Java **21**（検証済み）
+- Paper **26.3** / Java **25**（検証済み、コンソールスモーク）
+- Spigot **1.21.1** / Java **21**（検証済み）
 - WorldEdit 7.3.9 は任意（無くても `/msf pos1` / `pos2` で登録可能）
-- Paper 26.3 / FAWE / Spigot / Purpur は未検証、Foliaは非対応
+- それ以外のバージョン / FAWE / Purpur は未検証、Foliaは非対応
 
 ## 導入
 

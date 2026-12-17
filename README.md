@@ -85,15 +85,21 @@ own spawn attempts mimicking vanilla slime-chunk rules:
 
 ## Requirements / 動作環境
 
-- Paper 1.21.1 (api-version 1.21), Java 21 — this is the verified target.
+- Verified (isolated boot + basic commands, 2026-12-17, same
+  v0.1.0 jar): **Paper 1.21.1 / 1.21.4 / 1.21.11** (Java 21) and
+  **Paper 26.3** (Java 25, required by Paper 26.3 itself; console
+  smoke only), plus **Spigot 1.21.1** (Java 21). Bot player-path
+  checks (zone create/remove, mob add, chunk ON/OFF/AUTO, check)
+  also passed on Paper 1.21.4 / 1.21.11 and Spigot 1.21.1.
+  The full F01–F10 verification suite was run on Paper 1.21.1.
 - Optional: WorldEdit 7.3.9 for wand selection (zones and bulk chunk
   overrides). WorldEdit is not required: without it, built-in
   `pos1`/`pos2` corners work for zones, and chunk overrides apply to
   your current chunk. Both configurations (with and without WorldEdit)
-  are verified.
-- Unverified / not supported: Paper 26.3 and other Minecraft versions,
-  FAWE, Spigot, Purpur. Folia is not supported. They may or may not
-  work; no claim is made.
+  are verified on Paper 1.21.1.
+- Unverified / not supported: other Minecraft versions (including
+  other 1.21.x releases), FAWE, Purpur. Folia is not supported.
+  They may or may not work; no claim is made.
 
 ## Install / 導入
 
@@ -245,13 +251,17 @@ accepted as known limitations of this release:
   WorldEdit wand interaction, and admin tab-completion rendering were
   verified indirectly (bot commands, error paths, task behaviour), not
   visually on a human client.
-- Paper 26.3, FAWE, Spigot and Purpur are unverified; Folia is not
-  supported (see Requirements).
+- Minecraft versions other than the verified list above (Paper
+  1.21.1 / 1.21.4 / 1.21.11 / 26.3, Spigot 1.21.1), FAWE and Purpur
+  are unverified; Folia is not supported (see Requirements).
+  Paper 26.3 verification is console-smoke level only.
 
 未検証事項: 湿地地表でのチャンクOFF抑制（バニラスライムチャンクでは
 直接確認済みですが、湿地では湧きの基準観測ができず未検証）、
 実クライアントでの目視確認（showの粒子描画、WorldEditの斧の操作感、
-管理者タブ補完の表示）。Paper 26.3・FAWE・Spigot・Purpurは未検証、
+管理者タブ補完の表示）。検証済みはPaper 1.21.1 / 1.21.4 /
+1.21.11 / 26.3（26.3はJava 25必須・コンソールスモークのみ）と
+Spigot 1.21.1で、それ以外のバージョン・FAWE・Purpurは未検証、
 Foliaは非対応です。
 
 Performance note: the spawn filter is a simple per-world zone scan and

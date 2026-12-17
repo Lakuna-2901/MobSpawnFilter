@@ -35,12 +35,17 @@ per chunk (ON/OFF/AUTO).
 
 ## Supported environment
 
-- **Paper 1.21.1, Java 21** — verified target.
+- **Paper 1.21.1, Java 21** — verified target (full F01–F10 suite).
+- Also verified with the same jar (2026-12-17, isolated boot + basic
+  commands; Bot player-path checks where noted): **Paper 1.21.4** and
+  **Paper 1.21.11** (Java 21, Bot checks passed), **Paper 26.3**
+  (Java 25 as required by Paper 26.3, console smoke only) and
+  **Spigot 1.21.1** (Java 21, Bot checks passed).
 - **WorldEdit 7.3.9 optional** (wand selection, bulk chunk overrides).
   Without WorldEdit, built-in `pos1`/`pos2` corners and current-chunk
-  overrides work; both configurations are verified.
-- Unverified: Paper 26.3 and other Minecraft versions, FAWE, Spigot,
-  Purpur. **Folia is not supported.**
+  overrides work; both configurations are verified on Paper 1.21.1.
+- Unverified: other Minecraft versions (including other 1.21.x
+  releases), FAWE, Purpur. **Folia is not supported.**
 
 ## Known unverified items (accepted for v0.1.0)
 
@@ -59,6 +64,13 @@ per chunk (ON/OFF/AUTO).
 
 - JUnit: 61 tests, all passing, 0 skipped.
 - Isolated Paper 1.21.1 / Java 21 smoke: 47/47 PASS on the final jar.
+- Compatibility smoke (2026-12-17, same jar): Paper 1.21.4-232,
+  Paper 1.21.11-133, Paper 26.3-277 (Java 25) and Spigot 1.21.1
+  (BuildTools) all boot, enable, answer help/list/chunk list/reload
+  and stop cleanly with no SEVERE/plugin exceptions. Bot checks
+  (pos1/pos2, zone create/mob add/remove, chunk ON/OFF/AUTO, check)
+  passed on Paper 1.21.4, Paper 1.21.11 and Spigot 1.21.1; the
+  26.3 Bot check was not run (mineflayer has no 26.3 protocol).
 - Bot player-path tests: zone suppression/resume, chunk ON spawning in
   a non-slime chunk, OFF/AUTO and precedence, world spawn-restriction
   compliance, bulk chunk operations with the 256-chunk limit,
