@@ -269,3 +269,62 @@ console lines. Re-runs: F01/F02/F06 suite 35/35 PASS.
 - FAWE, Paper 26.3, Folia, Spigot/Purpur — not claimed, not supported.
 - Name availability at publish time (last checked 2026-12-16); icon.
 - ChatGPT review of this F01–F10 verification and the publish decision.
+
+## v0.1.0 release preparation (2026-12-17)
+
+ChatGPT final review of F01–F10: overall PASS, technical approval for
+v0.1.0 publication (2026-12-17). Release preparation done the same
+day; general publication and distribution-site listing were **not**
+performed — the repository remains private.
+
+Changes from rc.3 (commit `55935ed332528c7e18b076ac58039b8e5bac8b2c`):
+version strings and documentation only, no Java source or
+config-value changes.
+
+- `pom.xml` version `0.1.0-rc.3` → `0.1.0` (`plugin.yml` follows via
+  `${project.version}`; verified inside the jar).
+- README: install jar name `MobSpawnFilter-0.1.0.jar`, supported
+  environment wording (Paper 1.21.1 / Java 21 verified, WorldEdit
+  7.3.9 optional and verified with/without, Paper 26.3 / FAWE /
+  Spigot / Purpur unverified, Folia not supported), new "Known
+  unverified items" section (swamp-surface OFF suppression,
+  real-client visual confirmation) and a no-performance-guarantee
+  note.
+- LICENSE header product name updated SlimeFreeZone → MobSpawnFilter;
+  copyright (C) 2026 Lakuna, GPL-3.0-or-later full text unchanged.
+  Corresponding source is this repository; WorldEdit is a separate
+  `provided` dependency, not bundled.
+- `RELEASE-NOTES.md` added (feature summary, supported environment,
+  unverified items, rc.1–rc.3 history).
+- `PUBLISH-CHECKLIST.md` finalized: remaining items are only the
+  icon and the publication operations themselves.
+
+Final artifact and regression:
+
+- `MobSpawnFilter-0.1.0.jar`, 79,024 bytes,
+  SHA256 `7f5ed79026912369d5493b811b824d5c13561f65fd83037d99452f4e0872369b`
+  (workshop and VM mirror identical).
+- JUnit on the release build: **61 run, 0 failures, 0 errors,
+  0 skipped** (SpawnRulesTest 17, ZoneStoreTest 28, ZoneManagerTest 6,
+  ZoneTest 10).
+- Java 21 isolated Paper 1.21.1 smoke on the final jar, with and
+  without WorldEdit 7.3.9: clean boot, plugin enabled as v0.1.0,
+  `/msf help`, `/msf list`, `/msf chunk list`, `/msf reload` all
+  answered, no SEVERE, no Exception, clean shutdown (16/16 checks).
+  This is a basic regression on top of the rc.3/F01–F10 evidence, not
+  a repeat of the full bot suite.
+
+Name re-check, 2026-12-17 21:03 JST, registry APIs:
+
+- Modrinth (api.modrinth.com v2): search `MobSpawnFilter` 0 hits;
+  project slugs `mob-spawn-filter` and `mobspawnfilter` both 404.
+- Hangar (hangar.papermc.io api/v1): project `MobSpawnFilter` 404;
+  search count 0.
+- SpigotMC via Spiget (api.spiget.org v2): resource search empty
+  (404).
+- GitHub repository name search: only our own
+  Lakuna-2901/MobSpawnFilter.
+
+No same-name project was found outside our own repository. This is a
+point-in-time registry check, not a guarantee; re-verify when
+creating listings.

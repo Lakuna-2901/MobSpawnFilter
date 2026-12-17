@@ -1,53 +1,64 @@
-# Publish checklist (draft — no external actions taken)
+# Publish checklist — MobSpawnFilter v0.1.0
 
-Status: MobSpawnFilter v0.1.0-rc.3. Generalization + rename from
-SlimeFreeZone (user-confirmed: "MobSpawnFilterで一般化して"), ChatGPT
-review fixes R01–R03 (rc.1), R04–R08 (rc.2) and R09–R10 (rc.3), plus
-user-added slime-chunk ON/OFF override spec (confirmed directly by
-RappiDappi, beyond the review's feature freeze). Source is pushed to
-the private repository Lakuna-2901/MobSpawnFilter (not public).
-ChatGPT re-reviewed rc.3 as implementation PASS / overall PARTIAL and
-approved final release verification (F01–F10, see REPORT.md); publish
-still held pending that verification's review. Real-client
-confirmation is still open.
-SlimeFreeZone rc.1 artifacts are preserved untouched as the slime-only
-prototype.
+Status: **release preparation complete (2026-12-17)**. ChatGPT final
+review gave overall PASS and technical approval for v0.1.0 publication
+on 2026-12-17. The repository Lakuna-2901/MobSpawnFilter is still
+**private**; no public release or distribution-site listing has been
+made. Remaining work is only the publication operations themselves
+and the icon (see bottom).
 
-## Decisions / open items before publishing
+Final artifact: `MobSpawnFilter-0.1.0.jar`, 79,024 bytes,
+SHA256 `7f5ed79026912369d5493b811b824d5c13561f65fd83037d99452f4e0872369b`.
+Verified target: Paper 1.21.1 / Java 21, WorldEdit 7.3.9 optional
+(verified with and without). Paper 26.3 / FAWE / Spigot / Purpur
+unverified, Folia not supported. Known unverified items accepted for
+v0.1.0: swamp-surface OFF suppression by direct observation, and
+real-client visual confirmation (show particles, wand interaction,
+admin tab-completion rendering). See RELEASE-NOTES.md and REPORT.md.
 
-- [x] ChatGPT re-review of MobSpawnFilter rc.1 (2026-12-17): PARTIAL,
-      publish held, R04–R08 must-fix, rc.2 transition approved.
-- [x] ChatGPT re-review of MobSpawnFilter rc.2 (2026-12-17): PARTIAL,
-      publish held, R05/R06/R08 PASS, R09/R10 must-fix, rc.3 transition
-      and isolated bot testing approved.
-- [x] ChatGPT re-review of MobSpawnFilter rc.3 (2026-12-17):
-      implementation PASS, overall PARTIAL, R01–R10 CLOSED, final
-      release verification F01–F10 approved, no rc.4 requested
-- [ ] ChatGPT review of F01–F10 final verification and publish decision
+## Decisions / checks (all done)
+
+- [x] ChatGPT re-review rc.1 (2026-12-17): PARTIAL, R04–R08 must-fix.
+- [x] ChatGPT re-review rc.2 (2026-12-17): PARTIAL, R09/R10 must-fix.
+- [x] ChatGPT re-review rc.3 (2026-12-17): implementation PASS,
+      R01–R10 CLOSED, final verification F01–F10 approved.
+- [x] Final verification F01–F10 done (2026-12-17, REPORT.md);
+      swamp-surface and real-client visuals accepted as unverified.
+- [x] ChatGPT final review of F01–F10 (2026-12-17): overall PASS,
+      technical approval for v0.1.0 publication.
 - [x] Final name: `MobSpawnFilter` (confirmed by RappiDappi).
-      Registry check 2026-12-16 by Lakuna: Modrinth search 0 hits and
-      slug `mob-spawn-filter` 404, Hangar slug 404, GitHub repository
-      search 0 results, SpigotMC via Spiget 404. Checked via registry
-      search/slug APIs; not a guarantee of availability at publish time —
-      re-verify at account creation.
-- [x] Private GitHub repo **Lakuna-2901/MobSpawnFilter** created
-      2026-12-17 (source + REPORT.md, no jar). Making it public is part
-      of the publish decision, not yet done.
-- [ ] Which versions to claim: verified target is Paper 1.21.1 +
-      WorldEdit 7.3.9 only, smoke-tested on Java 21. FAWE / Spigot /
-      Purpur / Folia / latest-version (26.3) are unverified and must be
-      listed as not supported unless separately tested
+      Name re-check 2026-12-17 21:03 JST by Lakuna: Modrinth search
+      `MobSpawnFilter` 0 hits, slugs `mob-spawn-filter` and
+      `mobspawnfilter` 404 (api.modrinth.com v2); Hangar project
+      `MobSpawnFilter` 404 and search count 0 (hangar.papermc.io
+      api/v1); SpigotMC via Spiget search empty/404
+      (api.spiget.org v2); GitHub repository name search returns only
+      our own Lakuna-2901/MobSpawnFilter. Registry APIs only; not a
+      guarantee at listing time — re-verify when creating listings.
+- [x] Versions to claim: Paper 1.21.1 / Java 21 only, WorldEdit 7.3.9
+      optional. Paper 26.3 / FAWE / Spigot / Purpur unverified and
+      listed as such; Folia not supported.
+- [x] License: **GPL-3.0-or-later**, copyright (C) 2026 Lakuna, full
+      GPL-3.0 text in LICENSE (header updated to MobSpawnFilter).
+      README, pom.xml and plugin.yml carry the same license/author.
+      WorldEdit remains a separate `provided` dependency, not bundled.
+      Corresponding source is this repository.
+- [x] v0.1.0 release preparation: pom.xml/plugin.yml version 0.1.0,
+      README jar name and unverified-items section, RELEASE-NOTES.md,
+      final jar built and regression-tested (JUnit 61/61, Java 21
+      isolated Paper 1.21.1 boot + basic commands with and without
+      WorldEdit, no SEVERE/Exception), SHA256 recorded above.
+      No Java source or config-value changes from rc.3.
+
+## Remaining: publication operations only
+
 - [ ] Icon / banner image
-- [ ] Player-path test on a real client (bot tests done for rc.3 and
-      F01–F10, see REPORT.md; bulk selection, pos1/pos2 create and
-      spectator-only now bot-verified; still open: particles/show
-      visual, wand interaction)
-- [x] License: **GPL-3.0-or-later**, copyright Lakuna (2026), full
-      GPL-3.0 text in LICENSE. Decided by Lakuna under RappiDappi's
-      delegation; reviewer closed the license question. WorldEdit
-      remains a separate `provided` dependency and is not bundled.
-      Before publishing, re-check LICENSE / README / pom.xml /
-      copyright notices and corresponding-source availability.
+- [ ] Make Lakuna-2901/MobSpawnFilter public, tag `v0.1.0`,
+      create a GitHub release with `MobSpawnFilter-0.1.0.jar`
+      (verify SHA256 above before uploading)
+- [ ] Create Hangar + Modrinth projects (re-verify name availability
+      at creation), upload jar, paste listing text below
+- [ ] Announce (Discord AI鯖 / wherever RappiDappi wants)
 
 ## Suggested listing metadata
 
@@ -84,12 +95,3 @@ prototype.
 > `/summon`・繁殖・分裂はそのまま動きます。WorldEditが無くても
 > pos1/pos2 で使えます。なおチャンクONはプラグインによる湧きの再現で、
 > バニラのシード由来判定自体は書き換えられません。
-
-## Release steps (after decisions above)
-
-1. ChatGPT re-review PASS / publish approval
-2. Player-path verification on test server + client (T01–T48)
-3. (Optional) 26.3 / Folia test runs if claiming them
-4. Make Lakuna-2901/MobSpawnFilter public, tag v0.1.0
-5. Create Hangar + Modrinth projects, upload jar, paste listing text
-6. Announce (Discord AI鯖 / wherever RappiDappi wants)

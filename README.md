@@ -87,14 +87,17 @@ own spawn attempts mimicking vanilla slime-chunk rules:
 
 - Paper 1.21.1 (api-version 1.21), Java 21 — this is the verified target.
 - Optional: WorldEdit 7.3.9 for wand selection (zones and bulk chunk
-  overrides). Without WorldEdit, built-in `pos1`/`pos2` corners work for
-  zones, and chunk overrides apply to your current chunk.
-- Unverified / not supported: FAWE, Spigot, Purpur, Folia, other Minecraft
-  versions. They may or may not work; no claim is made.
+  overrides). WorldEdit is not required: without it, built-in
+  `pos1`/`pos2` corners work for zones, and chunk overrides apply to
+  your current chunk. Both configurations (with and without WorldEdit)
+  are verified.
+- Unverified / not supported: Paper 26.3 and other Minecraft versions,
+  FAWE, Spigot, Purpur. Folia is not supported. They may or may not
+  work; no claim is made.
 
 ## Install / 導入
 
-1. Drop `MobSpawnFilter-0.1.0-rc.3.jar` into `plugins/` and restart.
+1. Drop `MobSpawnFilter-0.1.0.jar` into `plugins/` and restart.
 2. (Optional) Install WorldEdit for wand selection.
 
 Upgrading from SlimeFreeZone: copy its `zones.yml` into
@@ -227,6 +230,35 @@ current state and suspends writes), never as empty data.
 - Zone lookup is a simple per-world list scan; fine for typical zone
   counts. No performance guarantee is made for very large zone counts.
 - Coordinates must be within X/Z ±30,000,000 and Y ±2048.
+
+## Known unverified items / 未検証事項
+
+The following are explicitly **not** verified for v0.1.0 and are
+accepted as known limitations of this release:
+
+- Swamp-surface slime suppression by chunk `OFF`: the OFF path is the
+  same NATURAL-spawn cancellation verified directly on a vanilla slime
+  chunk, and `OFF` is intended to also cover swamp surface spawns, but
+  no swamp-surface spawn baseline could be observed in testing, so
+  swamp suppression itself is unverified by direct observation.
+- Real-client visual confirmation: the `show` particle outline drawing,
+  WorldEdit wand interaction, and admin tab-completion rendering were
+  verified indirectly (bot commands, error paths, task behaviour), not
+  visually on a human client.
+- Paper 26.3, FAWE, Spigot and Purpur are unverified; Folia is not
+  supported (see Requirements).
+
+未検証事項: 湿地地表でのチャンクOFF抑制（バニラスライムチャンクでは
+直接確認済みですが、湿地では湧きの基準観測ができず未検証）、
+実クライアントでの目視確認（showの粒子描画、WorldEditの斧の操作感、
+管理者タブ補完の表示）。Paper 26.3・FAWE・Spigot・Purpurは未検証、
+Foliaは非対応です。
+
+Performance note: the spawn filter is a simple per-world zone scan and
+the ON engine examines a bounded, rotating subset of chunks per pass.
+This is designed to stay light for typical zone/chunk counts, but no
+performance guarantee is made for very large counts or other server
+configurations.
 
 ## Build / ビルド
 
