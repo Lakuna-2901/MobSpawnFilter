@@ -13,14 +13,21 @@ with a WorldEdit selection (or built-in corners).
 
 - Cancels **natural** spawns of the mob types listed for each zone
   (e.g. underground base: `SLIME, CREEPER`; village: `ZOMBIE, PILLAGER`).
-- Spawners, spawn eggs, `/summon`, breeding, and mob splitting
-  (e.g. slimes splitting when killed) are **not** affected.
+- Only the NATURAL spawn reason is filtered. Spawners, spawn eggs,
+  `/summon`, breeding, mob splitting (e.g. slimes splitting when
+  killed), and event-driven spawns such as **raids and pillager
+  patrols** are **not** affected — blocking `PILLAGER` in a zone does
+  not stop a raid from spawning pillagers there.
 - Existing mobs are left alone; mobs can still wander in from outside.
 - It performs no block protection and no entry restriction.
 - Slime-chunk overrides per chunk: `OFF` stops natural slime spawns in
-  that chunk; `ON` makes the chunk behave like a slime chunk (emulated,
-  see below); `AUTO` removes the override.
-- Precedence: **zone block > chunk OFF > chunk ON > vanilla**.
+  that chunk — including swamp surface spawns, not just slime-chunk
+  spawns below Y=40; `ON` makes the chunk behave like a slime chunk
+  (emulated by the plugin's own spawn attempts, see below — it does not
+  rewrite the vanilla seed-based determination); `AUTO` removes the
+  override.
+- Precedence: **server/world spawn restrictions > zone block > chunk
+  OFF > chunk ON > vanilla**.
 
 WorldGuard can also block spawns per region (`deny-spawn`, with
 `passthrough` if you don't want protection). MobSpawnFilter exists for
@@ -35,15 +42,28 @@ value separately from the override. For `ON` chunks the plugin runs its
 own spawn attempts mimicking vanilla slime-chunk rules:
 
 - Overworld only, below Y=40, any light level, not on Peaceful.
-- Loaded chunks only; chunks are never force-loaded.
-- A player must be 24–128 blocks from the spawn point.
+- World spawn restrictions win over chunk ON: `doMobSpawning` off,
+  monsters disallowed for the world, a zero server monster limit, or
+  only spectator/dead players present all mean no engine spawns.
+  Spawns never land outside the world border.
+- Loaded chunks only; chunks and their entities are never force-loaded.
+  Each pass examines a bounded, rotating subset of ON chunks
+  (`max-chunks-per-pass`), so many registered chunks cannot spike one
+  pass.
+- A living, non-spectator player must be 24–128 blocks from the spawn
+  point.
 - Group spawns of up to 4, sizes 1/2/4 (difficulty-skewed approximation
-  of vanilla's regional-difficulty sizing).
-- Per-chunk caps on slimes and hostile mobs (configurable). This is an
+  of vanilla's regional-difficulty sizing). Each member gets its own
+  candidate spot, checked with size-aware clearance (a size-4 slime
+  needs a clear 3x3 footprint) and its own zone check.
+- Per-chunk caps on slimes and hostile mobs (configurable; slimes count
+  toward both, and a group never exceeds either cap). This is an
   approximation of vanilla's mob cap, **not** exact parity.
 - Mushroom fields and deep dark are excluded; a zone blocking `SLIME`
   wins over chunk ON. If the chunk already is a vanilla slime chunk,
   the engine skips it so spawns don't double up.
+- If the engine is disabled in `config.yml`, ON overrides spawn
+  nothing; `/msf check` and `/msf chunk info` say so explicitly.
 
 プラグインではバニラのシード由来スライムチャンク判定自体は書き換え
 られません。ONチャンクでは上記ルールでプラグインが湧きを再現します。
@@ -60,7 +80,7 @@ own spawn attempts mimicking vanilla slime-chunk rules:
 
 ## Install / 導入
 
-1. Drop `MobSpawnFilter-0.1.0-rc.1.jar` into `plugins/` and restart.
+1. Drop `MobSpawnFilter-0.1.0-rc.2.jar` into `plugins/` and restart.
 2. (Optional) Install WorldEdit for wand selection.
 
 Upgrading from SlimeFreeZone: copy its `zones.yml` into
@@ -152,7 +172,8 @@ slime-chunk-engine:
   interval-ticks: 100          # 20-12000
   attempt-probability: 0.35    # 0-1, per ON chunk per interval
   max-slimes-per-chunk: 8      # 1-128
-  max-hostiles-per-chunk: 32   # 1-512
+  max-hostiles-per-chunk: 32   # 1-512 (slimes count as hostiles)
+  max-chunks-per-pass: 16      # 1-256, rotating window over ON chunks
 ```
 
 Invalid engine values warn and fall back to defaults; they never crash
@@ -173,7 +194,14 @@ suppression and read-only commands keep working. Startup with a corrupt
 file disables the plugin rather than starting empty and overwriting it.
 Legacy name-only zones bind to their world when it loads, applied only
 after the binding is persisted; zones whose world is not loaded stay
-inactive and are never auto-deleted.
+inactive and are never auto-deleted. Note the distinction: a zone that
+already has a saved world UUID is never re-bound to a different
+same-name world, but a legacy zone with no UUID yet binds to the
+same-name world that is loaded at first binding — if the world was
+recreated under the same name before that first binding, it binds to
+the new world. A schema-3 file missing its `zones` or
+`slime-chunk-overrides` section is treated as corrupt (reload keeps the
+current state and suspends writes), never as empty data.
 
 ## Limitations / 制限
 

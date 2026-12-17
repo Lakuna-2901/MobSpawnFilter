@@ -154,6 +154,44 @@ class ZoneStoreTest {
     }
 
     @Test
+    void schema3MissingSectionsRejectedNotTreatedAsEmpty() throws Exception {
+        // R08/T47: schema-version alone is corrupt, not empty data.
+        write("schema-version: 3\n");
+        assertThrows(ZoneStore.ZoneStoreException.class, () -> ZoneStore.load(zonesFile()));
+        // Overrides without zones.
+        write("schema-version: 3\nslime-chunk-overrides: []\n");
+        assertThrows(ZoneStore.ZoneStoreException.class, () -> ZoneStore.load(zonesFile()));
+        // Zones present but overrides section missing (non-empty zones).
+        write("schema-version: 3\nzones:\n  base:\n    world: world\n"
+                + "    min-x: 0\n    min-y: 0\n    min-z: 0\n"
+                + "    max-x: 1\n    max-y: 1\n    max-z: 1\n"
+                + "    blocked-mobs: [SLIME]\n");
+        assertThrows(ZoneStore.ZoneStoreException.class, () -> ZoneStore.load(zonesFile()));
+        // The valid schema-3 empty form still loads as zero.
+        write("schema-version: 3\nzones: {}\nslime-chunk-overrides: []\n");
+        ZoneStore.LoadResult empty = ZoneStore.load(zonesFile());
+        assertTrue(empty.state().zones().isEmpty());
+        assertTrue(empty.state().overrides().isEmpty());
+        // Schema-2 file with only the version line is likewise corrupt.
+        write("schema-version: 2\n");
+        assertThrows(ZoneStore.ZoneStoreException.class, () -> ZoneStore.load(zonesFile()));
+    }
+
+    @Test
+    void overrideChunkCoordRangeEnforcedOnLoad() throws Exception {
+        String head = "schema-version: 3\nzones: {}\nslime-chunk-overrides:\n"
+                + "  - world: world\n    world-uuid: " + WORLD + "\n";
+        int max = SlimeChunkOverride.MAX_CHUNK_COORD;
+        write(head + "    chunk-x: " + max + "\n    chunk-z: " + (-max)
+                + "\n    mode: FORCE_ON\n");
+        assertEquals(1, ZoneStore.load(zonesFile()).state().overrides().size());
+        write(head + "    chunk-x: " + (max + 1) + "\n    chunk-z: 0\n    mode: FORCE_ON\n");
+        assertThrows(ZoneStore.ZoneStoreException.class, () -> ZoneStore.load(zonesFile()));
+        write(head + "    chunk-x: 0\n    chunk-z: " + (-max - 1) + "\n    mode: FORCE_OFF\n");
+        assertThrows(ZoneStore.ZoneStoreException.class, () -> ZoneStore.load(zonesFile()));
+    }
+
+    @Test
     void invalidBlockedMobsRejected() throws Exception {
         String head = "schema-version: 3\nzones:\n  base:\n    world: world\n"
                 + "    min-x: 0\n    min-y: 0\n    min-z: 0\n"

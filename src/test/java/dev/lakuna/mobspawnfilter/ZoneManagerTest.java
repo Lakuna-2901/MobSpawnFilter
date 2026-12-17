@@ -91,6 +91,24 @@ class ZoneManagerTest {
     }
 
     @Test
+    void schema3MissingSectionsReloadSuspendsWrites() throws Exception {
+        // R08/T47: a truncated schema-3 file must trip the R01 write
+        // protection instead of loading as empty and being overwritten.
+        ZoneManager manager = managerWithBase();
+        String truncated = "schema-version: 3\n";
+        Files.writeString(zonesFile().toPath(), truncated, StandardCharsets.UTF_8);
+
+        ZoneManager.ReloadOutcome outcome = manager.reload(List.of());
+        assertFalse(outcome.success());
+        assertTrue(manager.writesSuspended());
+        assertEquals(1, manager.zones().size()); // live state retained
+        ZoneStore.State next = stateWith(
+                Zone.ofSlimeOnly("extra", WORLD, "world", 0, 0, 0, 1, 1, 1));
+        assertThrows(ZoneManager.WritesSuspendedException.class, () -> manager.commit(next));
+        assertEquals(truncated, Files.readString(zonesFile().toPath(), StandardCharsets.UTF_8));
+    }
+
+    @Test
     void commitSaveFailureRollsBackMobAndOverrideChanges() throws Exception {
         AtomicBoolean fail = new AtomicBoolean(false);
         ZoneStore.FileMover mover = (temp, target) -> {

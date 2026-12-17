@@ -1,30 +1,35 @@
 # Publish checklist (draft — no external actions taken)
 
-Status: MobSpawnFilter v0.1.0-rc.1. Generalization + rename from
+Status: MobSpawnFilter v0.1.0-rc.2. Generalization + rename from
 SlimeFreeZone (user-confirmed: "MobSpawnFilterで一般化して"), ChatGPT
-review fixes R01–R03, plus user-added slime-chunk ON/OFF override spec
-(confirmed directly by RappiDappi, beyond the review's feature freeze).
-Publish still held pending re-review and player-path tests.
+review fixes R01–R03 (rc.1) and R04–R08 (rc.2), plus user-added
+slime-chunk ON/OFF override spec (confirmed directly by RappiDappi,
+beyond the review's feature freeze). Source is pushed to the private
+repository Lakuna-2901/MobSpawnFilter (not public). Publish still held
+pending rc.2 re-review and player-path tests.
 SlimeFreeZone rc.1 artifacts are preserved untouched as the slime-only
 prototype.
 
 ## Decisions / open items before publishing
 
-- [ ] ChatGPT re-review of MobSpawnFilter rc.1
-      (CHATGPT-REPLY-MOBSPAWNFILTER-RC1.md) and publish decision
+- [x] ChatGPT re-review of MobSpawnFilter rc.1 (2026-12-17): PARTIAL,
+      publish held, R04–R08 must-fix, rc.2 transition approved.
+- [ ] ChatGPT re-review of MobSpawnFilter rc.2 and publish decision
 - [x] Final name: `MobSpawnFilter` (confirmed by RappiDappi).
       Registry check 2026-12-16 by Lakuna: Modrinth search 0 hits and
       slug `mob-spawn-filter` 404, Hangar slug 404, GitHub repository
       search 0 results, SpigotMC via Spiget 404. Checked via registry
       search/slug APIs; not a guarantee of availability at publish time —
       re-verify at account creation.
-- [ ] GitHub repo under **Lakuna-2901** (name, public, GPL-3.0-or-later)
+- [x] Private GitHub repo **Lakuna-2901/MobSpawnFilter** created
+      2026-12-17 (source + REPORT.md, no jar). Making it public is part
+      of the publish decision, not yet done.
 - [ ] Which versions to claim: verified target is Paper 1.21.1 +
       WorldEdit 7.3.9 only, smoke-tested on Java 21. FAWE / Spigot /
       Purpur / Folia / latest-version (26.3) are unverified and must be
       listed as not supported unless separately tested
 - [ ] Icon / banner image
-- [ ] Player-path test on a real client (T01–T41 in REPORT.md; natural
+- [ ] Player-path test on a real client (T01–T48 in REPORT.md; natural
       spawn suppression, WE selection create, chunk ON spawning/OFF,
       bulk selection, pos1/pos2, check, show)
 - [x] License: **GPL-3.0-or-later**, copyright Lakuna (2026), full
@@ -73,8 +78,8 @@ prototype.
 ## Release steps (after decisions above)
 
 1. ChatGPT re-review PASS / publish approval
-2. Player-path verification on test server + client (T01–T41)
+2. Player-path verification on test server + client (T01–T48)
 3. (Optional) 26.3 / Folia test runs if claiming them
-4. Create GitHub repo (Lakuna-2901), push source, tag v0.1.0
+4. Make Lakuna-2901/MobSpawnFilter public, tag v0.1.0
 5. Create Hangar + Modrinth projects, upload jar, paste listing text
 6. Announce (Discord AI鯖 / wherever RappiDappi wants)

@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Random;
 import java.util.UUID;
 import java.util.logging.Level;
 
@@ -18,16 +17,11 @@ import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.World;
-import org.bukkit.block.Biome;
-import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
-import org.bukkit.entity.Monster;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Slime;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -51,8 +45,9 @@ import org.bukkit.scheduler.BukkitTask;
  *
  * Slime-chunk ON is an emulation: a Paper plugin cannot rewrite vanilla's
  * seed-based slime-chunk determination, so ON chunks get plugin-driven
- * spawn attempts mimicking vanilla rules (see README). Precedence:
- * zone block &gt; chunk OFF &gt; chunk ON &gt; vanilla.
+ * spawn attempts mimicking vanilla rules (see README and
+ * {@link SlimeChunkEngine}). Precedence: server/world spawn restrictions
+ * &gt; zone block &gt; chunk OFF &gt; chunk ON &gt; vanilla.
  */
 public final class MobSpawnFilterPlugin extends JavaPlugin implements Listener, TabCompleter {
 
@@ -71,9 +66,8 @@ public final class MobSpawnFilterPlugin extends JavaPlugin implements Listener, 
     private final Map<UUID, Corner[]> corners = new HashMap<>();
     /** At most one show task per player. */
     private final Map<UUID, ShowTask> showTasks = new HashMap<>();
-    private BukkitTask engineTask;
+    private final SlimeChunkEngine engine = new SlimeChunkEngine(this);
     private SpawnRules.EngineConfig engineConfig;
-    private final Random random = new Random();
 
     private record Corner(UUID worldUuid, String worldName, int x, int y, int z) {
     }
@@ -126,10 +120,7 @@ public final class MobSpawnFilterPlugin extends JavaPlugin implements Listener, 
 
     @Override
     public void onDisable() {
-        if (engineTask != null) {
-            engineTask.cancel();
-            engineTask = null;
-        }
+        engine.stop();
         cancelAllShowTasks();
         corners.clear();
     }
@@ -169,8 +160,12 @@ public final class MobSpawnFilterPlugin extends JavaPlugin implements Listener, 
         }
     }
 
+    ZoneManager manager() {
+        return manager;
+    }
+
     /** True if any containing zone blocks this type (overlaps: any wins). */
-    private boolean zoneBlocksAt(Location loc, EntityType type) {
+    boolean zoneBlocksAt(Location loc, EntityType type) {
         List<Zone> inWorld = zonesByWorld.get(loc.getWorld().getUID());
         if (inWorld == null) {
             return false;
@@ -221,120 +216,21 @@ public final class MobSpawnFilterPlugin extends JavaPlugin implements Listener, 
                 getConfig().getInt("slime-chunk-engine.max-slimes-per-chunk",
                         SpawnRules.EngineConfig.DEFAULT_MAX_SLIMES),
                 getConfig().getInt("slime-chunk-engine.max-hostiles-per-chunk",
-                        SpawnRules.EngineConfig.DEFAULT_MAX_HOSTILES));
+                        SpawnRules.EngineConfig.DEFAULT_MAX_HOSTILES),
+                getConfig().getInt("slime-chunk-engine.max-chunks-per-pass",
+                        SpawnRules.EngineConfig.DEFAULT_MAX_CHUNKS_PER_PASS));
         engineConfig.warnings().forEach(w -> getLogger().warning(w));
-        if (engineTask != null) {
-            engineTask.cancel();
-            engineTask = null;
-        }
-        if (!engineConfig.enabled()) {
-            return;
-        }
-        engineTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                engineTick();
-            }
-        }.runTaskTimer(this, engineConfig.intervalTicks(), engineConfig.intervalTicks());
+        engine.start(engineConfig);
     }
 
-    /**
-     * One emulation pass over ON chunks. Loaded chunks only, never
-     * force-loads. Approximates vanilla slime-chunk spawning; see README
-     * for what is and is not vanilla parity.
-     */
-    private void engineTick() {
-        for (SlimeChunkOverride override : manager.overrides().values()) {
-            if (override.mode() != SlimeChunkOverride.Mode.ON) {
-                continue;
-            }
-            World world = getServer().getWorld(override.worldUuid());
-            if (world == null
-                    || world.getEnvironment() != World.Environment.NORMAL
-                    || world.getDifficulty() == org.bukkit.Difficulty.PEACEFUL
-                    || !world.isChunkLoaded(override.chunkX(), override.chunkZ())) {
-                continue;
-            }
-            Chunk chunk = world.getChunkAt(override.chunkX(), override.chunkZ());
-            if (chunk.isSlimeChunk()) {
-                continue; // vanilla already spawns here; don't double up
-            }
-            if (random.nextDouble() >= engineConfig.attemptProbability()) {
-                continue;
-            }
-            int slimes = 0;
-            int hostiles = 0;
-            for (Entity entity : chunk.getEntities()) {
-                if (entity instanceof Slime) {
-                    slimes++;
-                }
-                if (entity instanceof Monster) {
-                    hostiles++;
-                }
-            }
-            if (!SpawnRules.capsOk(slimes, hostiles,
-                    engineConfig.maxSlimesPerChunk(), engineConfig.maxHostilesPerChunk())) {
-                continue;
-            }
-            Location spawn = findSpawnLocation(world, override);
-            if (spawn == null) {
-                continue;
-            }
-            if (!SpawnRules.engineEnvironmentOk(world.getEnvironment(), world.getDifficulty(),
-                    spawn.getBlockY())) {
-                continue;
-            }
-            Biome biome = spawn.getBlock().getBiome();
-            if (biome == Biome.MUSHROOM_FIELDS || biome == Biome.DEEP_DARK) {
-                continue;
-            }
-            double nearest = Double.MAX_VALUE;
-            for (Player player : world.getPlayers()) {
-                nearest = Math.min(nearest, player.getLocation().distanceSquared(spawn));
-            }
-            if (!SpawnRules.playerProximityOk(nearest)) {
-                continue;
-            }
-            if (!SpawnRules.engineMaySpawn(zoneBlocksAt(spawn, EntityType.SLIME))) {
-                continue; // zone block wins over chunk ON
-            }
-            int group = SpawnRules.groupSize(random);
-            for (int i = 0; i < group && slimes + i < engineConfig.maxSlimesPerChunk(); i++) {
-                int size = SpawnRules.slimeSize(random, world.getDifficulty());
-                world.spawn(spawn, Slime.class, CreatureSpawnEvent.SpawnReason.CUSTOM,
-                        slime -> slime.setSize(size));
-            }
+    /** Suffix for check/chunk info when an ON override cannot spawn (T48). */
+    private String engineStateNote(SlimeChunkOverride override) {
+        if (override != null && override.mode() == SlimeChunkOverride.Mode.ON
+                && (engineConfig == null || !engineConfig.enabled())) {
+            return " Note: the slime-chunk ON engine is disabled in config.yml"
+                    + " (slime-chunk-engine.enabled), so this ON override spawns nothing.";
         }
-    }
-
-    /** Random spawnable spot in the chunk below Y=40, or null. */
-    private Location findSpawnLocation(World world, SlimeChunkOverride override) {
-        int baseX = override.chunkX() * 16;
-        int baseZ = override.chunkZ() * 16;
-        for (int attempt = 0; attempt < 8; attempt++) {
-            int x = baseX + random.nextInt(16);
-            int z = baseZ + random.nextInt(16);
-            int startY = world.getMinHeight() + random.nextInt(40 - world.getMinHeight());
-            for (int y = Math.min(startY, 39); y > world.getMinHeight(); y--) {
-                Block floor = world.getBlockAt(x, y - 1, z);
-                if (!floor.getType().isSolid()) {
-                    continue;
-                }
-                boolean headroom = true;
-                for (int dy = 0; dy < 3; dy++) {
-                    Block above = world.getBlockAt(x, y + dy, z);
-                    if (!above.isPassable() || above.isLiquid()) {
-                        headroom = false;
-                        break;
-                    }
-                }
-                if (headroom) {
-                    return new Location(world, x + 0.5, y, z + 0.5);
-                }
-                break; // solid floor but blocked above; try another column
-            }
-        }
-        return null;
+        return "";
     }
 
     // ------------------------------------------------------------------ world binding
@@ -482,7 +378,8 @@ public final class MobSpawnFilterPlugin extends JavaPlugin implements Listener, 
         player.sendMessage(PREFIX + "Chunk " + chunk.getX() + ", " + chunk.getZ()
                 + ": vanilla slime chunk: " + (vanilla ? "yes" : "no")
                 + ", override: " + mode
-                + ", effective slime chunk: " + (effective ? "yes" : "no") + ".");
+                + ", effective slime chunk: " + (effective ? "yes" : "no") + "."
+                + engineStateNote(override));
         if (containing.isEmpty()) {
             player.sendMessage(PREFIX + "You are not inside any zone.");
         } else {
@@ -598,7 +495,8 @@ public final class MobSpawnFilterPlugin extends JavaPlugin implements Listener, 
                     + " in " + loc.getWorld().getName()
                     + ": vanilla slime chunk: " + (vanilla ? "yes" : "no")
                     + ", override: " + (override == null ? "AUTO" : override.mode().name())
-                    + ", effective: " + (effective ? "yes" : "no") + ".");
+                    + ", effective: " + (effective ? "yes" : "no") + "."
+                    + engineStateNote(override));
             return;
         }
         // on / off / auto: bulk via complete WE selection, else current chunk.
@@ -648,6 +546,14 @@ public final class MobSpawnFilterPlugin extends JavaPlugin implements Listener, 
             scope = "your current chunk";
         }
 
+        for (SpawnRules.ChunkCoord coord : targets) {
+            if (!SlimeChunkOverride.isValidChunkCoord(coord.x(), coord.z())) {
+                player.sendMessage(PREFIX + "Chunk " + coord.x() + ", " + coord.z()
+                        + " is out of the supported range (+/-"
+                        + SlimeChunkOverride.MAX_CHUNK_COORD + "). No change was made.");
+                return;
+            }
+        }
         ZoneStore.State next = nextState();
         World world = player.getWorld();
         for (SpawnRules.ChunkCoord coord : targets) {

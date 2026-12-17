@@ -122,22 +122,173 @@ class SpawnRulesTest {
     @Test
     void invalidEngineConfigFallsBackWithWarnings() {
         SpawnRules.EngineConfig config = SpawnRules.EngineConfig.validate(
-                true, 1, 2.0, 0, 99999);
+                true, 1, 2.0, 0, 99999, 0);
         assertEquals(SpawnRules.EngineConfig.DEFAULT_INTERVAL_TICKS, config.intervalTicks());
         assertEquals(SpawnRules.EngineConfig.DEFAULT_PROBABILITY, config.attemptProbability());
         assertEquals(SpawnRules.EngineConfig.DEFAULT_MAX_SLIMES, config.maxSlimesPerChunk());
         assertEquals(SpawnRules.EngineConfig.DEFAULT_MAX_HOSTILES, config.maxHostilesPerChunk());
-        assertEquals(4, config.warnings().size());
+        assertEquals(SpawnRules.EngineConfig.DEFAULT_MAX_CHUNKS_PER_PASS, config.maxChunksPerPass());
+        assertEquals(5, config.warnings().size());
 
         SpawnRules.EngineConfig nan = SpawnRules.EngineConfig.validate(
-                false, 100, Double.NaN, 8, 32);
+                false, 100, Double.NaN, 8, 32, 16);
         assertEquals(SpawnRules.EngineConfig.DEFAULT_PROBABILITY, nan.attemptProbability());
         assertEquals(1, nan.warnings().size());
 
         SpawnRules.EngineConfig valid = SpawnRules.EngineConfig.validate(
-                true, 200, 0.5, 4, 16);
+                true, 200, 0.5, 4, 16, 32);
         assertTrue(valid.warnings().isEmpty());
         assertEquals(200, valid.intervalTicks());
         assertEquals(0.5, valid.attemptProbability());
+        assertEquals(32, valid.maxChunksPerPass());
+    }
+
+    // ------------------------------------------------------------ R04 / T42
+
+    @Test
+    void worldSpawnRestrictionsOutrankChunkOn() {
+        assertTrue(SpawnRules.engineWorldGateOk(true, true, -1, true));
+        assertTrue(SpawnRules.engineWorldGateOk(true, true, 70, true));
+        // doMobSpawning off / monsters disallowed / zero server limit /
+        // no eligible player: engine must not spawn.
+        assertFalse(SpawnRules.engineWorldGateOk(false, true, -1, true));
+        assertFalse(SpawnRules.engineWorldGateOk(true, false, -1, true));
+        assertFalse(SpawnRules.engineWorldGateOk(true, true, 0, true));
+        assertFalse(SpawnRules.engineWorldGateOk(true, true, -1, false));
+    }
+
+    @Test
+    void spectatorAndDeadPlayersDoNotCount() {
+        assertTrue(SpawnRules.playerEligible(org.bukkit.GameMode.SURVIVAL, false));
+        assertTrue(SpawnRules.playerEligible(org.bukkit.GameMode.ADVENTURE, false));
+        assertTrue(SpawnRules.playerEligible(org.bukkit.GameMode.CREATIVE, false));
+        assertFalse(SpawnRules.playerEligible(org.bukkit.GameMode.SPECTATOR, false));
+        assertFalse(SpawnRules.playerEligible(org.bukkit.GameMode.SURVIVAL, true));
+    }
+
+    // ------------------------------------------------------------ R05 / T43
+
+    @Test
+    void slimeFootprintIsSizeAware() {
+        assertEquals(0, SpawnRules.footprintRadius(1));
+        assertEquals(1, SpawnRules.footprintRadius(2));
+        assertEquals(1, SpawnRules.footprintRadius(4));
+        // Open 3x3 with full clearance fits every size.
+        for (int size : new int[]{1, 2, 4}) {
+            assertTrue(SpawnRules.slimeFits(size, (dx, dz) -> true, (dx, dy, dz) -> true),
+                    "size " + size);
+        }
+        // A side wall in the neighbouring column: size 1 still fits its
+        // own column, size 2/4 must be refused (the rc.1 bug).
+        var sideWall = (SpawnRules.TriPredicate) (dx, dy, dz) -> dx != 1;
+        assertTrue(SpawnRules.slimeFits(1, (dx, dz) -> true, sideWall));
+        assertFalse(SpawnRules.slimeFits(2, (dx, dz) -> true, sideWall));
+        assertFalse(SpawnRules.slimeFits(4, (dx, dz) -> true, sideWall));
+        // Missing floor under a footprint corner refuses large slimes.
+        assertFalse(SpawnRules.slimeFits(4, (dx, dz) -> !(dx == 1 && dz == 1),
+                (dx, dy, dz) -> true));
+        assertTrue(SpawnRules.slimeFits(1, (dx, dz) -> !(dx == 1 && dz == 1),
+                (dx, dy, dz) -> true));
+        // Low ceiling: clearance height grows with size.
+        var ceilingAt2 = (SpawnRules.TriPredicate) (dx, dy, dz) -> dy < 2;
+        assertTrue(SpawnRules.slimeFits(1, (dx, dz) -> true, ceilingAt2));
+        assertFalse(SpawnRules.slimeFits(2, (dx, dz) -> true, ceilingAt2));
+        assertFalse(SpawnRules.slimeFits(4, (dx, dz) -> true, ceilingAt2));
+    }
+
+    @Test
+    void spawnYRangeRespectsWorldHeightAndY40() {
+        // Standard overworld -64..320.
+        int[] range = SpawnRules.spawnYRange(-64, 320, 4);
+        assertEquals(-63, range[0]);
+        assertEquals(36, range[1]); // body (4 high) stays below Y=40
+        assertEquals(38, SpawnRules.spawnYRange(-64, 320, 1)[1]);
+        // Shallow world: max height binds instead of Y=40.
+        assertEquals(16, SpawnRules.spawnYRange(0, 20, 4)[1]);
+        // No room at all.
+        assertNull(SpawnRules.spawnYRange(0, 3, 4));
+        assertNull(SpawnRules.spawnYRange(50, 320, 1));
+    }
+
+    // ------------------------------------------------------------ R06 / T44
+
+    @Test
+    void slimesCountAsHostiles() {
+        // Paper 1.21.1: Slime implements Enemy but not Monster — the rc.1
+        // instanceof Monster count missed slimes entirely.
+        assertTrue(org.bukkit.entity.Enemy.class.isAssignableFrom(
+                org.bukkit.entity.Slime.class));
+        assertFalse(org.bukkit.entity.Monster.class.isAssignableFrom(
+                org.bukkit.entity.Slime.class));
+        Object slime = java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[]{org.bukkit.entity.Slime.class},
+                (proxy, method, args) -> null);
+        assertTrue(SpawnRules.countsAsHostile((org.bukkit.entity.Entity) slime));
+        Object pig = java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[]{org.bukkit.entity.Pig.class},
+                (proxy, method, args) -> null);
+        assertFalse(SpawnRules.countsAsHostile((org.bukkit.entity.Entity) pig));
+        assertFalse(SpawnRules.countsAsHostile(null));
+    }
+
+    @Test
+    void groupSpawnNeverExceedsEitherCap() {
+        // Plenty of room.
+        assertEquals(4, SpawnRules.groupSpawnAllowance(4, 0, 0, 8, 32));
+        // Hostile cap nearly full: group truncated by hostiles, not slimes.
+        assertEquals(1, SpawnRules.groupSpawnAllowance(4, 0, 31, 8, 32));
+        assertEquals(0, SpawnRules.groupSpawnAllowance(4, 0, 32, 8, 32));
+        // Slime cap binds first.
+        assertEquals(2, SpawnRules.groupSpawnAllowance(4, 6, 0, 8, 32));
+        assertEquals(0, SpawnRules.groupSpawnAllowance(4, 8, 0, 8, 32));
+        // Already over a cap (e.g. vanilla spawns): no allowance, no negative.
+        assertEquals(0, SpawnRules.groupSpawnAllowance(4, 20, 40, 8, 32));
+    }
+
+    // ------------------------------------------------------- R07 / T45, T46
+
+    @Test
+    void chunkWindowBoundsWorkAndRotatesFairly() {
+        // 1000 ON chunks, limit 16: every pass bounded, all covered over
+        // successive passes, no index repeated within a pass.
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        int cursor = 0;
+        for (int pass = 0; pass < 100; pass++) {
+            SpawnRules.ChunkWindow window = SpawnRules.chunkWindow(1000, cursor, 16);
+            assertEquals(16, window.indices().size());
+            assertEquals(16, new java.util.HashSet<>(window.indices()).size());
+            seen.addAll(window.indices());
+            cursor = window.nextCursor();
+        }
+        assertEquals(1000, seen.size());
+        // Wrap-around at the tail.
+        SpawnRules.ChunkWindow tail = SpawnRules.chunkWindow(10, 8, 4);
+        assertEquals(List.of(8, 9, 0, 1), tail.indices());
+        assertEquals(2, tail.nextCursor());
+        // Fewer chunks than the limit: all of them, cursor back to start.
+        SpawnRules.ChunkWindow small = SpawnRules.chunkWindow(3, 0, 16);
+        assertEquals(List.of(0, 1, 2), small.indices());
+        assertEquals(0, small.nextCursor());
+        // Stale cursor after the list shrank is normalized, not fatal.
+        assertEquals(List.of(1, 2), SpawnRules.chunkWindow(3, 100, 2).indices());
+        // Empty list / zero limit.
+        assertTrue(SpawnRules.chunkWindow(0, 5, 16).indices().isEmpty());
+        assertTrue(SpawnRules.chunkWindow(5, 0, 0).indices().isEmpty());
+    }
+
+    // ------------------------------------------------------------ R08 coords
+
+    @Test
+    void chunkCoordRangeSharedByRegistrationAndLoad() {
+        assertTrue(SlimeChunkOverride.isValidChunkCoord(0, 0));
+        assertTrue(SlimeChunkOverride.isValidChunkCoord(
+                SlimeChunkOverride.MAX_CHUNK_COORD, -SlimeChunkOverride.MAX_CHUNK_COORD));
+        assertFalse(SlimeChunkOverride.isValidChunkCoord(
+                SlimeChunkOverride.MAX_CHUNK_COORD + 1, 0));
+        assertFalse(SlimeChunkOverride.isValidChunkCoord(
+                0, -SlimeChunkOverride.MAX_CHUNK_COORD - 1));
+        assertFalse(SlimeChunkOverride.isValidChunkCoord(Integer.MIN_VALUE, 0));
     }
 }

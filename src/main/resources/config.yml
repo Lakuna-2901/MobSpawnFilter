@@ -11,13 +11,19 @@ show:
 # slime-chunk determination, so chunks set to ON via /msf chunk on get
 # plugin-driven spawn attempts mimicking vanilla rules (overworld, Y<40,
 # any light, player 24-128 blocks away, group spawns). This is an
-# approximation, not exact vanilla mob-cap parity.
+# approximation, not exact vanilla mob-cap parity. The engine respects
+# world spawn restrictions: doMobSpawning off, monsters disallowed, or
+# only spectator/dead players present means no engine spawns.
 slime-chunk-engine:
   enabled: true
   # How often ON chunks are processed (ticks, 20 = 1 second; 20-12000)
   interval-ticks: 100
   # Chance per ON chunk per interval to attempt a group spawn (0-1)
   attempt-probability: 0.35
-  # Caps counted within the chunk (1-128 / 1-512)
+  # Caps counted within the chunk (1-128 / 1-512). Hostiles include
+  # slimes themselves; a group spawn never exceeds either cap.
   max-slimes-per-chunk: 8
   max-hostiles-per-chunk: 32
+  # Max ON chunks examined per engine pass (1-256). Passes rotate through
+  # all ON chunks, so registering many chunks cannot spike one pass.
+  max-chunks-per-pass: 16

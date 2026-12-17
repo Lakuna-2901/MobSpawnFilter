@@ -35,6 +35,12 @@ import org.bukkit.entity.EntityType;
  * schema versions are rejected.
  * Unknown / non-mob / duplicate mob names are rejected, never ignored.
  *
+ * A schema-3 file must contain both {@code zones} and
+ * {@code slime-chunk-overrides} (the valid empty form is
+ * {@code zones: {}} plus {@code slime-chunk-overrides: []}); a missing
+ * section is corruption (R08), never silently empty data. Chunk
+ * coordinates are validated against the same range used at registration.
+ *
  * Load contract: a missing file and a valid empty file both mean "0 zones".
  * Anything else that cannot be parsed and fully validated throws
  * {@link ZoneStoreException}; callers must keep their previous in-memory
@@ -122,11 +128,20 @@ final class ZoneStore {
         boolean legacy = schema == null;
 
         if (!yaml.contains("zones")) {
-            if (yaml.getKeys(false).isEmpty()
-                    || (yaml.getKeys(false).size() == 1 && yaml.contains("schema-version"))) {
-                return new LoadResult(State.empty(), false); // valid empty file
+            if (schema == null && yaml.getKeys(false).isEmpty()) {
+                return new LoadResult(State.empty(), false); // valid empty legacy file
             }
-            throw new ZoneStoreException(file.getName() + " has content but no 'zones' section");
+            // R08: a schema-versioned file must carry its sections. In
+            // particular "schema-version: 3" alone (or with only
+            // slime-chunk-overrides) is corrupt, not empty data: treating
+            // it as empty would skip the reload write-protection and a
+            // later save would silently drop the real zones. The valid
+            // schema-3 empty form is zones: {} + slime-chunk-overrides: [].
+            throw new ZoneStoreException(file.getName() + " has no 'zones' section"
+                    + (schema != null
+                            ? " (schema " + schema + " requires 'zones'"
+                                    + (schema >= 3 ? " and 'slime-chunk-overrides'" : "") + ")"
+                            : ""));
         }
         ConfigurationSection section = yaml.getConfigurationSection("zones");
         if (section == null) {
@@ -181,8 +196,7 @@ final class ZoneStore {
             }
             int chunkX = requireMapInt(map, "chunk-x");
             int chunkZ = requireMapInt(map, "chunk-z");
-            if (chunkX < -Zone.MAX_HORIZONTAL / 16 - 1 || chunkX > Zone.MAX_HORIZONTAL / 16 + 1
-                    || chunkZ < -Zone.MAX_HORIZONTAL / 16 - 1 || chunkZ > Zone.MAX_HORIZONTAL / 16 + 1) {
+            if (!SlimeChunkOverride.isValidChunkCoord(chunkX, chunkZ)) {
                 throw new ZoneStoreException("slime-chunk override: chunk coordinates out of range: "
                         + chunkX + ", " + chunkZ);
             }

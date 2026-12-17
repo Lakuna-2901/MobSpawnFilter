@@ -18,6 +18,19 @@ record SlimeChunkOverride(UUID worldUuid, String worldName, int chunkX, int chun
         ON, OFF
     }
 
+    /**
+     * Supported chunk-coordinate range (R08): the same bound is enforced
+     * when an override is registered by command and when zones.yml is
+     * loaded, so a file the plugin wrote can never fail its own reload.
+     * 30,000,000 blocks / 16 = 1,875,000 chunks.
+     */
+    static final int MAX_CHUNK_COORD = Zone.MAX_HORIZONTAL / 16;
+
+    static boolean isValidChunkCoord(int chunkX, int chunkZ) {
+        return Math.abs((long) chunkX) <= MAX_CHUNK_COORD
+                && Math.abs((long) chunkZ) <= MAX_CHUNK_COORD;
+    }
+
     record Key(UUID worldUuid, int chunkX, int chunkZ) {
     }
 
